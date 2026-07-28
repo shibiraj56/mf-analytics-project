@@ -1,81 +1,48 @@
 """
 Day 1 - Explore Fund Master
-Prints unique fund houses, categories, sub-categories, and risk grades from the
-fund master CSV, and inspects AMFI scheme code structure.
-
-Expects a fund master file in data/raw/ whose filename contains "fund_master"
-(case-insensitive). Adjust FUND_MASTER_FILE below if your file is named
-differently, or column names if they don't match your dataset.
+Loads 01_fund_master.csv and prints unique fund houses, categories,
+sub-categories, and risk categories. Also inspects AMFI scheme code structure.
 
 Usage:
     python explore_fund_master.py
 """
 
 import os
-import glob
 import pandas as pd
 
-RAW_DATA_DIR = os.path.join("data", "raw")
-
-# Common column name candidates - adjust to match your actual fund_master.csv
-CANDIDATE_COLUMNS = {
-    "fund_house": ["fund_house", "amc", "amc_name", "fund_house_name"],
-    "category": ["category", "scheme_category", "fund_category"],
-    "sub_category": ["sub_category", "subcategory", "scheme_sub_category"],
-    "risk_grade": ["risk_grade", "risk", "risk_level", "riskometer"],
-    "scheme_code": ["scheme_code", "amfi_code", "amfi_scheme_code", "code"],
-}
-
-
-def find_fund_master_file(raw_dir: str) -> str | None:
-    matches = glob.glob(os.path.join(raw_dir, "*fund*master*.csv")) + \
-              glob.glob(os.path.join(raw_dir, "*fund_master*.csv"))
-    return matches[0] if matches else None
-
-
-def resolve_column(df: pd.DataFrame, candidates: list) -> str | None:
-    for c in candidates:
-        if c in df.columns:
-            return c
-    return None
+FUND_MASTER_PATH = os.path.join("data", "raw", "01_fund_master.csv")
 
 
 def main():
-    fund_master_path = find_fund_master_file(RAW_DATA_DIR)
-
-    if not fund_master_path:
-        print(f"No fund master CSV found in '{RAW_DATA_DIR}'.")
-        print("Drop your fund_master.csv there (or rename this script's search pattern) and re-run.")
+    if not os.path.exists(FUND_MASTER_PATH):
+        print(f"'{FUND_MASTER_PATH}' not found. Add 01_fund_master.csv to data/raw/ and re-run.")
         return
 
-    print(f"Loading fund master file: {fund_master_path}\n")
-    df = pd.read_csv(fund_master_path)
-
+    df = pd.read_csv(FUND_MASTER_PATH)
     print(f"Shape: {df.shape}")
     print(f"Columns: {list(df.columns)}\n")
 
-    for label, candidates in CANDIDATE_COLUMNS.items():
-        col = resolve_column(df, candidates)
-        if col is None:
-            print(f"[{label}] -> no matching column found (checked {candidates})\n")
+    for col in ["fund_house", "category", "sub_category", "risk_category", "sebi_category_code"]:
+        if col not in df.columns:
+            print(f"[{col}] -> column not found\n")
             continue
-
-        uniques = df[col].dropna().unique()
-        print(f"[{label}] (column: '{col}') - {len(uniques)} unique values:")
-        for val in sorted(map(str, uniques)):
+        uniques = sorted(df[col].dropna().unique().astype(str))
+        print(f"[{col}] - {len(uniques)} unique value(s):")
+        for val in uniques:
             print(f"  - {val}")
         print()
 
-    # AMFI scheme code structure notes
-    code_col = resolve_column(df, CANDIDATE_COLUMNS["scheme_code"])
-    if code_col:
-        codes = df[code_col].dropna().astype(str)
+    if "amfi_code" in df.columns:
+        codes = df["amfi_code"].dropna().astype(str)
         lengths = codes.str.len().value_counts().sort_index()
         print("AMFI scheme code structure:")
         print(f"  Total codes: {len(codes)}")
         print(f"  Code length distribution: {dict(lengths)}")
         print(f"  All numeric: {codes.str.isnumeric().all()}")
         print(f"  Sample codes: {codes.head(10).tolist()}")
+
+    if "expense_ratio_pct" in df.columns:
+        print(f"\nExpense ratio range: {df['expense_ratio_pct'].min()}% - {df['expense_ratio_pct'].max()}%")
 
 
 if __name__ == "__main__":
